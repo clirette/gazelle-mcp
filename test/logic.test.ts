@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HaversineProvider, buildMileageLog, estimateDeduction, rateFor, tripsToCsv } from "../src/mileage/mileage.js";
 import { summarizeByJurisdiction } from "../src/tax/jurisdictions.js";
 import type { Appointment } from "../src/gazelle/types.js";
+import { newItemInput } from "../src/gazelle/writer.js";
 
 const home = { city: "Albany", state: "NY", lat: 42.6526, lng: -73.7562 };
 const appt = (id: string, start: string, state: string, lat: number, lng: number, cents?: number): Appointment => ({
@@ -89,5 +90,26 @@ describe("writer", () => {
     const b = { id: "e", notes: "a", start: "s", allServiceItems: { nodes: [{ amount: 1 }] } };
     expect(unexpectedChanges(b, { ...b, notes: "b" })).toEqual([]);
     expect(unexpectedChanges(b, { ...b, notes: "b", allServiceItems: { nodes: [] } })).toEqual(["allServiceItems"]);
+  });
+});
+
+describe("add service item", () => {
+  const item = (pianoId: string | null, currency = "USD") => ({
+    id: "esi_1", name: "Tuning", amount: 10000, quantity: 100, duration: 120, isTaxable: false, isTuning: true,
+    type: "LABOR_FIXED_RATE", piano: pianoId ? { id: pianoId } : null, masterServiceItem: { id: "mit_1" }, currency: { code: currency },
+  });
+  it("defaults to the appointment's only piano, quantity 1, no added time", () => {
+    expect(newItemInput([item("p1")], { name: " Pedal repair ", amountCents: 4000 })).toEqual({
+      pianoId: "p1", masterServiceItemId: null, name: "Pedal repair", amount: 4000, duration: 0, quantity: 100,
+      type: "LABOR_FIXED_RATE", currencyCode: "USD", isTuning: false, isTaxable: false,
+    });
+  });
+  it("links a catalog item and an explicit piano", () => {
+    const i = newItemInput([item("p1"), item("p2")], { name: "Repair", amountCents: 1, pianoId: "p2", masterServiceItemId: "mit_9" });
+    expect(i).toMatchObject({ pianoId: "p2", masterServiceItemId: "mit_9" });
+  });
+  it("refuses to guess between pianos or accept an empty name", () => {
+    expect(() => newItemInput([item("p1"), item("p2")], { name: "Repair", amountCents: 1 })).toThrow(/pianoId/);
+    expect(() => newItemInput([item("p1")], { name: "  ", amountCents: 1 })).toThrow(/empty/);
   });
 });

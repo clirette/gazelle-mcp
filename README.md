@@ -28,16 +28,18 @@ It runs locally on your computer, talks to Gazelle using your own API credential
 | `get_audit_log` | Recent changes made by this server. |
 | `append_appointment_note` | **Writes to Gazelle. Off by default.** Appends text to an appointment's notes. |
 | `set_service_item_price` | **Writes to Gazelle. Off by default.** Changes one service item's price on an appointment (e.g. to $0 for a no-charge visit). |
+| `add_service_item` | **Writes to Gazelle. Off by default.** Adds one service item to an appointment (e.g. a repair done alongside a tuning), optionally linked to a catalog item. |
+| `list_service_catalog` | Your Gazelle service catalog (ids, names, default prices), for linking new items. |
 
 ### About the write tools
 
 The server is **read-only unless you set `GAZELLE_ENABLE_WRITES=1`**. When enabled, every write:
 
 1. Shows a preview and changes nothing unless called again with `confirm=true` (Claude will ask you first).
-2. Re-reads the appointment afterwards and reports anything that changed besides what was asked. `set_service_item_price` automatically restores the original items if anything unexpected changed.
+2. Re-reads the appointment afterwards and reports anything that changed besides what was asked. `set_service_item_price` and `add_service_item` automatically restore the original items if anything unexpected changed.
 3. Is recorded in `data/audit-log.jsonl`.
 
-Gazelle's API can do far more (delete records, change billing, and so on). This server deliberately exposes only these two narrow edits.
+Gazelle's API can do far more (delete records, change billing, and so on). This server deliberately exposes only these three narrow edits.
 
 ## Requirements
 

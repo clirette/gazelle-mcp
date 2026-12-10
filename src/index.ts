@@ -7,7 +7,7 @@ import { z } from "zod";
 import { FixtureClient, type GazelleClient } from "./gazelle/client.js";
 import { HttpGazelleClient } from "./gazelle/http-client.js";
 import { loadOverrides, withOverrides } from "./gazelle/overrides.js";
-import { appendNote, previewAppendNote, previewSetItemPrice, readAuditLog, setItemPrice, setOverride } from "./gazelle/writer.js";
+import { addItem, appendNote, previewAddItem, previewAppendNote, previewSetItemPrice, readAuditLog, serviceCatalog, setItemPrice, setOverride } from "./gazelle/writer.js";
 import { OsrmProvider, geocode } from "./mileage/routing.js";
 import { buildMileageLog, estimateDeduction, tripsToCsv } from "./mileage/mileage.js";
 import { summarizeByJurisdiction } from "./tax/jurisdictions.js";
@@ -214,7 +214,52 @@ if (WRITES_ENABLED) {
       }
     },
   );
+
+  server.registerTool(
+    "add_service_item",
+    {
+      description:
+        "WRITES TO GAZELLE. Adds one service item (e.g. a repair done alongside a tuning) to an appointment, with quantity 1. " +
+        "Existing items are resent unchanged (Gazelle replaces the whole list on update); the result is verified and the original items are " +
+        "automatically restored if anything else changed. Without confirm=true it only previews, including the quoted total before and after. " +
+        "Use list_service_catalog to find a masterServiceItemId to link the item to. Audit-logged. Does not touch invoices, tips, or payments.",
+      inputSchema: {
+        id: z.string().describe("Appointment (event) id"),
+        name: z.string().min(1).describe("Item name as it should appear, e.g. 'Damper pedal repair'"),
+        amountCents: z.number().int().min(0).describe("Price in cents"),
+        masterServiceItemId: z.string().optional().describe("Catalog item to link to (from list_service_catalog)"),
+        pianoId: z.string().optional().describe("Piano id; defaults to the appointment's piano, required if it has several"),
+        isTaxable: z.boolean().optional().describe("Default false"),
+        confirm: z.boolean().optional().describe("Must be true to actually write; omit/false to preview"),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    },
+    async ({ id, confirm, ...item }) => {
+      try {
+        if (!confirm) return text({ preview: await previewAddItem(id, item), note: "Nothing written. Call again with confirm=true to apply." });
+        return text(await addItem(id, item));
+      } catch (e) {
+        return fail(e);
+      }
+    },
+  );
 }
+
+server.registerTool(
+  "list_service_catalog",
+  {
+    description: "List the account's service catalog (Gazelle master service items): id, name, default price in cents, and type. Read-only.",
+    inputSchema: {},
+    annotations: READ_ONLY,
+  },
+  async () => {
+    try {
+      return text(await serviceCatalog());
+    } catch (e) {
+      return fail(e);
+    }
+  },
+);
 
 server.registerTool(
   "set_appointment_override",

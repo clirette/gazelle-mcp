@@ -32,7 +32,8 @@ Official private GraphQL API (docs: https://gazelleapp.io/developer, schema: htt
 ## Writes
 Write tools must stay narrow and safe. Gazelle exposes ~250 mutations (billing plans, passwords, bulk jobs, deletes). **Never expose generic mutation access**; add one narrow tool per need, with preview-unless-`confirm=true`, before/after verification, and an entry in `data/audit-log.jsonl`.
 - Gazelle-writing tools are only registered when `GAZELLE_ENABLE_WRITES=1`. The server is read-only by default.
-- The only mutation used is `updateEvent`, in `src/gazelle/writer.ts`, for two things: appending to `notes` (`append_appointment_note`) and one service item's price (`set_service_item_price`).
+- The only mutation used is `updateEvent`, in `src/gazelle/writer.ts`, for three things: appending to `notes` (`append_appointment_note`), one service item's price (`set_service_item_price`), and adding one service item (`add_service_item`). The item tools share `replaceItems` (send full list, verify, auto-restore).
+- `add_service_item` adds quantity 1, duration 0 (no extra scheduled time), defaults to the appointment's only piano, and can link a catalog item (`list_service_catalog`, read-only, `allMasterServiceItems` returns a plain list, names are `I18nString` like `{"en_US": ...}`).
 - `set_service_item_price`: VERIFIED that `updateEvent` replaces the whole `serviceItems` list and Gazelle assigns new item ids (status, notes, piano links, date unchanged). The tool resends all items unchanged except the target, compares before/after, and auto-restores the originals on any mismatch.
 - `set_appointment_override` is local-only (`data/overrides.json`) and always available.
 
